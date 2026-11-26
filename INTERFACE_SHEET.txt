@@ -1,0 +1,151 @@
+KWATTA - INTERFACE SHEET
+Use these EXACT names so our files fit together on merge day.
+Questions? Message Joshua before changing any name.
+
+==================================================================
+1. GENERAL RULES
+==================================================================
+- Python + CustomTkinter. Import as:  import customtkinter as ctk
+- Keep computations in your class/functions, NOT inside button commands.
+- Attributes are private (start with __). Other files use get_ methods.
+    Example: customer.get_account_id()   NOT   customer.__account_id
+- All records are saved in data_store.py lists:
+    import data_store
+    data_store.customers.append(new_customer)
+- Use ui_theme.py for every popup, table and button:
+    ui_theme.show_error("message")     ui_theme.show_info("message")
+    ui_theme.make_table(self, [...])   ui_theme.make_button(self, "Save", self.save)
+- Money is shown with ui_theme.format_peso(amount)   -> "PHP 1,234.50"
+  Rounding rule: round(amount, 2) for each charge line, then add.
+- Periods are text in "YYYY-MM" format, e.g. "2026-11".
+
+==================================================================
+2. ID FORMATS (make them with data_store.generate_id)
+==================================================================
+  Customer   KW-0001     data_store.generate_id("KW", data_store.customers)
+  Meter      MTR-0001    data_store.generate_id("MTR", data_store.meters)
+  Tariff     TRF-0001    data_store.generate_id("TRF", data_store.tariffs)
+  Bill       BILL-0001   data_store.generate_id("BILL", data_store.bills)
+  Payment    PAY-0001    data_store.generate_id("PAY", data_store.payments)
+
+==================================================================
+3. CLASSES AND FIELDS
+==================================================================
+Customer  (customer.py - CAGATA)
+  account_id      str    "KW-0001"
+  name            str
+  address         str
+  tariff_class    str    from classification.TARIFF_CLASSES
+  business_type   str    from classification.BUSINESS_TYPES, "N/A" if none
+  status          str    "Active" or "Inactive"
+  get_ methods: get_account_id(), get_name(), get_address(),
+                get_tariff_class(), get_business_type(), get_status()
+
+Classification  (classification.py - CABATANA)
+  TARIFF_CLASSES  list   e.g. ["Residential", "Commercial", "Industrial"]
+  BUSINESS_TYPES  list   ["N/A", "Restaurant", "Hotel", "Laundry Shop",
+                          "Car Wash", "Retail Store", "Office",
+                          "Manufacturing Plant"]
+  is_valid_class(tariff_class) -> True/False
+
+Tariff  (tariff.py - AMPER)
+  tariff_id       str    "TRF-0001"
+  tariff_class    str
+  period_start    str    "YYYY-MM"
+  period_end      str    "YYYY-MM"
+  rates           dict   {"Generation": 6.00, "Transmission": 1.00, ...}  PHP per kWh
+  fixed_charge    float  PHP per month
+  demand_rate     float  PHP per kW (0 if not used)
+  source          str    document title + effective date
+  find_tariff(tariff_class, period) -> Tariff or None
+
+Meter  (meter.py - ADLAON)
+  meter_id        str    "MTR-0001"
+  account_id      str
+  phase           str    "Single Phase" or "Three Phase"
+  multiplier      float  1 for most homes
+  get_ methods: get_meter_id(), get_account_id(), get_phase(), get_multiplier()
+
+Reading  (reading.py - ANGHAY)
+  account_id, meter_id, period
+  previous_reading   float
+  current_reading    float
+  consumption_kwh    float   (current - previous) x multiplier
+  demand_kw          float   0 if not needed
+  compute_consumption(previous, current, multiplier) -> float
+  validate_reading(text) -> float, raises ValueError with a clear message
+
+Billing  (billing.py - AQUE + BUNIEL)
+  bill_id           str    "BILL-0001"
+  account_id        str
+  period            str
+  consumption_kwh   float
+  charges           list   [("Generation", 1200.00), ("VAT", 144.00), ...]
+  previous_balance  float
+  total_due         float
+  balance           float  what is still unpaid
+  status            str    "Unpaid", "Partial" or "Paid"
+  tariff_snapshot   dict   copy of the rates used (never changes later)
+  get_ methods: get_bill_id(), get_account_id(), get_period(),
+                get_charges(), get_total_due(), get_balance(), get_status()
+  BEFORE saving: if data_store.bill_exists(account_id, period): show_error
+
+Payment  (payment.py - ALA)
+  payment_id      str    "PAY-0001"
+  bill_id         str
+  amount_paid     float  must be > 0
+  change          float
+  balance_after   float
+  get_ methods: get_payment_id(), get_bill_id(), get_amount_paid(),
+                get_change(), get_balance_after()
+
+==================================================================
+4. SCREEN CLASSES (main.py loads these automatically)
+==================================================================
+  File             Class name          Owner
+  dashboard.py     DashboardScreen     AJ
+  customer.py      CustomerScreen      CAGATA
+  tariff.py        TariffScreen        AMPER
+  meter.py         MeterScreen         ADLAON
+  reading.py       ReadingScreen       ANGHAY
+  billing.py       BillingScreen       BUNIEL
+  payment.py       PaymentScreen       ALA
+  reports.py       HistoryScreen       BOLO
+  reports.py       ReportsScreen       BOLO
+  features.py      (functions called by other screens)   ANASCO
+
+Every screen must look like this:
+
+    import customtkinter as ctk
+    import ui_theme
+    import data_store
+
+    class CustomerScreen(ctk.CTkFrame):
+        def __init__(self, parent, app):
+            super().__init__(parent, fg_color="transparent")
+            self.app = app
+            ui_theme.make_title(self, "Customers", "Add, search and edit customers")
+            # ...your widgets...
+
+        def refresh(self):
+            # optional: reload your table/numbers when the screen opens
+            pass
+
+After saving a customer, bill or payment, call:
+    self.app.refresh_all()
+so the dashboard and reports update.
+
+==================================================================
+5. TEST YOUR FILE ALONE (before merge day)
+==================================================================
+Put this at the bottom of your file to open only your screen:
+
+    if __name__ == "__main__":
+        ui_theme.apply_theme()
+        window = ctk.CTk()
+        window.geometry("1000x650")
+        screen = CustomerScreen(window, None)
+        screen.pack(fill="both", expand=True)
+        window.mainloop()
+
+(app is None here, so skip self.app.refresh_all() when self.app is None.)
