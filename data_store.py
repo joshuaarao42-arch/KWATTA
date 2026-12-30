@@ -6,9 +6,26 @@ bills = []
 payments = []
 
 # ID generator
+# The method that returns each kind of record's ID (see INTERFACE_SHEET.txt)
+ID_GETTERS = {
+    "KW": "get_account_id",
+    "MTR": "get_meter_id",
+    "TRF": "get_tariff_id",
+    "BILL": "get_bill_id",
+    "PAY": "get_payment_id",
+}
+
 def generate_id(prefix, records):
-    """Return a new ID for a record, based on the prefix and the number of existing records."""
-    next_number = len(records) + 1
+    """Return a new ID: one more than the highest number in use, so deleting a record is safe."""
+    highest = len(records)
+    for record in records:
+        get_id = getattr(record, ID_GETTERS.get(prefix, ""), None)
+        if get_id is None:
+            continue
+        number = int(get_id().split("-")[1])
+        if number > highest:
+            highest = number
+    next_number = highest + 1
     return f"{prefix}-{next_number:04d}"
 
 def find_customer(account_id):
